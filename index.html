@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Familie Banko</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --marked: #16a34a;
+      --marked-text: #ffffff;
+      --empty: #e2e8f0;
+      --bingo-bg: #fef08a;
+      --bingo-border: #eab308;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      text-align: center;
+      padding: 4px 0;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: 0.5px;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .status-bar.has-bingo {
+      background: var(--bingo-bg);
+      border-color: var(--bingo-border);
+      color: #854d0e;
+    }
+
+    .board-wrapper {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      border: 2px solid var(--border);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
+      width: 100%;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1.15;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1rem, 4.5vw, 1.5rem);
+      font-weight: 700;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .cell.empty {
+      background: var(--empty);
+    }
+
+    .cell.number {
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .cell.number:active {
+      transform: scale(0.92);
+    }
+
+    .cell.number.marked {
+      background: var(--marked);
+      border-color: #15803d;
+      color: var(--marked-text);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      padding: 12px 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: opacity 0.15s, transform 0.08s;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-full {
+      grid-column: span 2;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      background: #1e293b;
+      color: white;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Bankoplade</h1>
+      <div class="subtitle" id="plate-id-label">Plade</div>
+    </header>
+
+    <div class="status-bar" id="status-bar">
+      <span id="marked-count">0 / 15 markeret</span>
+      <span id="bingo-status">Ingen række endnu</span>
+    </div>
+
+    <div class="board-wrapper">
+      <div class="board" id="board" aria-label="Bankoplade"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-primary" id="btn-new">Ny plade</button>
+      <button class="btn-secondary" id="btn-share">Kopiér link</button>
+      <button class="btn-danger btn-full" id="btn-reset">Nulstil afkrydsninger</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Link kopieret!</div>
+
+  <script>
+    const STORAGE_PREFIX = 'banko_marks_';
+    const QUERY_PARAM = 'plade';
+
+    let currentBoard = []; // 3x9 array (number | null)
+    let currentCode = '';
+    let markedNumbers = new Set();
+
+    // Tilfældig blanding (Fisher-Yates)
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // Generer en gyldig dansk 3x9 bankoplade med tal fra 0-90
+    function generateBoard() {
+      const colCounts = new Array(9).fill(1);
+      let remaining = 15 - 9; // 6 ekstra tal fordeles tilfældigt (maks 3 pr. kolonne)
+
+      while (remaining > 0) {
+        const c = Math.floor(Math.random() * 9);
+        if (colCounts[c] < 3) {
+          colCounts[c]++;
+          remaining--;
+        }
+      }
+
+      // Sørg for præcis 5 tal i hver af de 3 rækker
+      let rowCounts;
+      let grid;
+      let valid = false;
+
+      while (!valid) {
+        grid = [
+          new Array(9).fill(null),
+          new Array(9).fill(null),
+          new Array(9).fill(null)
+        ];
+        rowCounts = [0, 0, 0];
+
+        // Placér først kolonner med 3 tal, så 2, så 1
+        const colsOrder = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(
+          (a, b) => colCounts[b] - colCounts[a]
+        );
+
+        let failed = false;
+        for (const c of colsOrder) {
+          const need = colCounts[c];
+          const availableRows = [0, 1, 2].filter(r => rowCounts[r] < 5);
+          if (availableRows.length < need) {
+            failed = true;
+            break;
+          }
+          const chosenRows = shuffle(availableRows).slice(0, need);
+          for (const r of chosenRows) {
+            grid[r][c] = true;
+            rowCounts[r]++;
+          }
+        }
+
+        if (!failed && rowCounts.every(rc => rc === 5)) {
+          valid = true;
+        }
+      }
+
+      // Udfyld med tal fra 0-90 pr. kolonne (0-9, 10-19, ..., 80-90)
+      for (let c = 0; c < 9; c++) {
+        const start = c * 10;
+        const end = c === 8 ? 90 : c * 10 + 9;
+        const pool = [];
+        for (let n = start; n <= end; n++) pool.push(n);
+
+        const activeRows = [];
+        for (let r = 0; r < 3; r++) {
+          if (grid[r][c] === true) activeRows.push(r);
+        }
+
+        const chosenNumbers = shuffle(pool)
+          .slice(0, activeRows.length)
+          .sort((a, b) => a - b);
+
+        activeRows.forEach((r, idx) => {
+          grid[r][c] = chosenNumbers[idx];
+        });
+      }
+
+      return grid;
+    }
+
+    // Kod plade til kompakt URL-venlig Base64 streng
+    function encodeBoard(grid) {
+      const flat = [];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 9; c++) {
+          flat.push(grid[r][c] === null ? '' : String(grid[r][c]));
+        }
+      }
+      return btoa(flat.join(','))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    }
+
+    // Afkod plade fra query parameter
+    function decodeBoard(code) {
+      try {
+        const padded = code.replace(/-/g, '+').replace(/_/g, '/');
+        const decoded = atob(padded);
+        const parts = decoded.split(',');
+        if (parts.length !== 27) return null;
+
+        const grid = [];
+        let numCount = 0;
+        for (let r = 0; r < 3; r++) {
+          const row = [];
+          for (let c = 0; c < 9; c++) {
+            const val = parts[r * 9 + c];
+            if (val === '') {
+              row.push(null);
+            } else {
+              const n = Number(val);
+              if (!Number.isInteger(n) || n < 0 || n > 90) return null;
+              row.push(n);
+              numCount++;
+            }
+          }
+          grid.push(row);
+        }
+        return numCount === 15 ? grid : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function loadMarks(code) {
+      try {
+        const raw = localStorage.getItem(STORAGE_PREFIX + code);
+        if (!raw) return new Set();
+        const arr = JSON.parse(raw);
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveMarks(code, set) {
+      try {
+        localStorage.setItem(STORAGE_PREFIX + code, JSON.stringify([...set]));
+      } catch {
+        // Ignorér hvis storage er blokeret
+      }
+    }
+
+    function updateQueryParam(code) {
+      const url = new URL(window.location.href);
+      url.searchParams.set(QUERY_PARAM, code);
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    function updateStatus() {
+      const totalMarked = markedNumbers.size;
+      document.getElementById('marked-count').textContent = `${totalMarked} / 15 markeret`;
+
+      let fullRows = 0;
+      for (let r = 0; r < 3; r++) {
+        const rowNums = currentBoard[r].filter(n => n !== null);
+        if (rowNums.every(n => markedNumbers.has(n))) {
+          fullRows++;
+        }
+      }
+
+      const statusBar = document.getElementById('status-bar');
+      const statusText = document.getElementById('bingo-status');
+
+      if (fullRows === 3) {
+        statusText.textContent = 'BANKO! (Fuld plade)';
+        statusBar.classList.add('has-bingo');
+      } else if (fullRows === 2) {
+        statusText.textContent = '2 rækker!';
+        statusBar.classList.add('has-bingo');
+      } else if (fullRows === 1) {
+        statusText.textContent = '1 række!';
+        statusBar.classList.add('has-bingo');
+      } else {
+        statusText.textContent = 'Ingen række endnu';
+        statusBar.classList.remove('has-bingo');
+      }
+    }
+
+    function renderBoard() {
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 9; c++) {
+          const val = currentBoard[r][c];
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+
+          if (val === null) {
+            cell.classList.add('empty');
+          } else {
+            cell.classList.add('number');
+            cell.textContent = val;
+            if (markedNumbers.has(val)) {
+              cell.classList.add('marked');
+            }
+            cell.addEventListener('click', () => {
+              if (markedNumbers.has(val)) {
+                markedNumbers.delete(val);
+                cell.classList.remove('marked');
+              } else {
+                markedNumbers.add(val);
+                cell.classList.add('marked');
+              }
+              saveMarks(currentCode, markedNumbers);
+              updateStatus();
+            });
+          }
+
+          boardEl.appendChild(cell);
+        }
+      }
+
+      const shortId = currentCode.slice(0, 6).toUpperCase();
+      document.getElementById('plate-id-label').textContent = `Plade-ID: ${shortId}`;
+      updateStatus();
+    }
+
+    function initBoard(forceNew = false) {
+      const params = new URLSearchParams(window.location.search);
+      const paramCode = params.get(QUERY_PARAM);
+
+      if (!forceNew && paramCode) {
+        const decoded = decodeBoard(paramCode);
+        if (decoded) {
+          currentBoard = decoded;
+          currentCode = paramCode;
+          markedNumbers = loadMarks(currentCode);
+          renderBoard();
+          return;
+        }
+      }
+
+      currentBoard = generateBoard();
+      currentCode = encodeBoard(currentBoard);
+      markedNumbers = new Set();
+      updateQueryParam(currentCode);
+      renderBoard();
+    }
+
+    document.getElementById('btn-new').addEventListener('click', () => {
+      if (markedNumbers.size > 0) {
+        if (!confirm('Vil du generere en ny bankoplade?')) return;
+      }
+      initBoard(true);
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      if (markedNumbers.size === 0) return;
+      if (!confirm('Nulstil alle afkrydsninger på denne plade?')) return;
+      markedNumbers.clear();
+      saveMarks(currentCode, markedNumbers);
+      renderBoard();
+    });
+
+    document.getElementById('btn-share').addEventListener('click', async () => {
+      const url = window.location.href;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(url);
+        } else {
+          const input = document.createElement('input');
+          input.value = url;
+          document.body.appendChild(input);
+          input.select();
+          document.execCommand('copy');
+          document.body.removeChild(input);
+        }
+        showToast('Link til pladen er kopieret!');
+      } catch {
+        prompt('Kopiér dette link:', url);
+      }
+    });
+
+    initBoard(false);
+  </script>
+</body>
+</html>
